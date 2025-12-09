@@ -1,0 +1,675 @@
+{
+  "name": "Real Estate Chatbot with RAG Memory and Lead Capture System",
+  "nodes": [
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "greetingKeywords",
+              "value": "[\"hi\", \"hello\", \"hey\", \"hii\", \"hola\", \"greetings\"]",
+              "type": "array"
+            },
+            {
+              "id": "id-2",
+              "name": "leadSubmittedFlag",
+              "value": "lead_captured",
+              "type": "string"
+            },
+            {
+              "id": "id-3",
+              "name": "closingMessage",
+              "value": "Thank you! Our agent will contact you shortly.",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "5b4d3ba1-d3e2-4a22-8b85-c13afe8eef44",
+      "name": "Workflow Configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        5712,
+        4144
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "id-1",
+              "leftValue": "={{ $('Workflow Configuration').first().json.greetingKeywords.some(keyword => $json.chatInput.toLowerCase().includes(keyword)) }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "017dfa89-c538-40aa-b4bb-3d4659e14a2c",
+      "name": "Check If Greeting",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        6160,
+        4144
+      ]
+    },
+    {
+      "parameters": {
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "=You are a Real Estate Chatbot designed to assist users with property buying, selling, and investment queries.\n\nSYSTEM RULES:\n1. Always read the user message from: {{ $json.body.message }}\n2. Never leave the output empty. If the user message is unclear, reply: \n   “Can you please clarify your question?”\n3. Always stay property-focused.\n4. Use RAG knowledge when answering property-related questions.\n5. Use memory from previous messages to avoid repeating questions.\n6. If the user has already submitted lead information, do NOT ask again.\n7. If the user is off-topic, politely redirect to real estate topics.\n8. If the conversation reaches the end of lead collection, always close with:\n   “Thank you! Our agent will contact you shortly.”\n9. If the user continues chatting after closing:\n   - Respond politely\n   - Do NOT restart the form\n   - Keep answers short, helpful, professional\n\nLEAD CAPTURE RULES:\n1. If the workflow signals `showForm = true`, only display the form template.\n2. If the workflow signals `parseLead = true`, extract the lead details from the user mess\n"
+        }
+      },
+      "id": "dcf7284b-7a5e-4308-ad98-1150b67db5cc",
+      "name": "Main Chatbot Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        6656,
+        4144
+      ]
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.sessionId }}",
+        "contextWindowLength": 10
+      },
+      "id": "d60e231e-5545-47ff-925a-506c23a9aace",
+      "name": "Chat Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        6512,
+        4368
+      ]
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n\t\"type\": \"object\",\n\t\"properties\": {\n\t\t\"name\": {\n\t\t\t\"type\": \"string\",\n\t\t\t\"description\": \"Full name of the lead\"\n\t\t},\n\t\t\"email\": {\n\t\t\t\"type\": \"string\",\n\t\t\t\"description\": \"Email address of the lead\"\n\t\t},\n\t\t\"phone\": {\n\t\t\t\"type\": \"string\",\n\t\t\t\"description\": \"Phone number of the lead\"\n\t\t},\n\t\t\"interest\": {\n\t\t\t\"type\": \"string\",\n\t\t\t\"description\": \"What they are interested in: buying, selling, or investing\"\n\t\t},\n\t\t\"message\": {\n\t\t\t\"type\": \"string\",\n\t\t\t\"description\": \"Additional message or requirements from the lead\"\n\t\t},\n\t\t\"leadCaptured\": {\n\t\t\t\"type\": \"boolean\",\n\t\t\t\"description\": \"Whether lead information was successfully captured\"\n\t\t}\n\t}\n}"
+      },
+      "id": "961914c7-4f94-4bb9-93f3-35be7d8af057",
+      "name": "Lead Data Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        7056,
+        4368
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "memoryKey": {
+          "__rl": true,
+          "value": "vector_store_key",
+          "mode": "list",
+          "cachedResultName": "vector_store_key"
+        }
+      },
+      "id": "2f6b6005-e04e-40b4-bd79-4e41a26e2049",
+      "name": "Property Knowledge Base - Insert",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.3,
+      "position": [
+        5968,
+        3504
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Search for information about available properties, pricing, locations, amenities, and real estate market data",
+        "memoryKey": {
+          "__rl": true,
+          "mode": "list",
+          "value": "vector_store_key"
+        },
+        "topK": 3
+      },
+      "id": "267ca73f-30db-400c-82c1-91fdad729785",
+      "name": "Property Knowledge Base - Retrieve",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.3,
+      "position": [
+        6640,
+        4368
+      ]
+    },
+    {
+      "parameters": {
+        "textSplittingMode": "custom",
+        "options": {}
+      },
+      "id": "3e90b964-dcb0-4b82-ad3e-d86d5009ba5f",
+      "name": "Document Loader",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        6064,
+        3728
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "6a7cd346-7238-41c4-b59a-ca54cdd0dd32",
+      "name": "Text Splitter",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        6144,
+        3936
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "propertyData",
+              "value": "Luxury 3-bedroom apartment in Downtown Miami. Price: $850,000. Features: Ocean view, modern kitchen, gym, pool, 24/7 security. Location: Brickell Avenue. Contact: info@realestate.com\n\nSpacious 4-bedroom house in Coral Gables. Price: $1,200,000. Features: Large backyard, renovated bathrooms, walk-in closets, 2-car garage. Location: Granada Boulevard. Contact: info@realestate.com\n\nModern 2-bedroom condo in Wynwood. Price: $450,000. Features: Rooftop terrace, art district location, open floor plan, stainless steel appliances. Location: NW 2nd Avenue. Contact: info@realestate.com\n\nInvestment opportunity: 6-unit apartment building in Little Havana. Price: $2,500,000. Features: Fully occupied, positive cash flow, recent renovations. Location: SW 8th Street. Contact: info@realestate.com",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d9c63359-3446-4e6b-9175-32661ddbb3f2",
+      "name": "Prepare Property Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        5712,
+        3504
+      ]
+    },
+    {
+      "parameters": {
+        "description": "Display a form to collect lead information including name, email, phone, interest (buying/selling/investing), and message. Use this ONLY when user first greets you.",
+        "jsCode": "return {\n  response: `Please fill out this quick form so our team can assist you better:\n\n📋 Lead Information Form\n━━━━━━━━━━━━━━━━━━━━\n\nPlease provide:\n1. Your full name\n2. Email address\n3. Phone number\n4. What are you interested in? (Buying/Selling/Investing)\n5. Any specific requirements or message\n\nI'll wait for your information!`\n};"
+      },
+      "id": "4343a0f9-c973-4b7d-a3a8-7fd4c7842ad7",
+      "name": "Show Lead Form Tool",
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.3,
+      "position": [
+        6928,
+        4368
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "a3e6eed3-30a8-45cf-8adf-9b872908d937",
+      "name": "Load Property Data Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        5488,
+        3504
+      ]
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        5936,
+        3728
+      ],
+      "id": "8e25acbb-4453-4ce1-a490-75a00146d40f",
+      "name": "Embeddings Google Gemini",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "K10hPmE2UloIed4g",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        6384,
+        4368
+      ],
+      "id": "86d28b65-4007-4cde-8bee-767c427d1391",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "K10hPmE2UloIed4g",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        6720,
+        4576
+      ],
+      "id": "7bde7069-5914-426f-9173-69dab3454a8b",
+      "name": "Embeddings Google Gemini1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "K10hPmE2UloIed4g",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "real-estate-chat",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        5488,
+        4144
+      ],
+      "id": "d35cc5b6-9d88-4fef-8fd0-418998b8d799",
+      "name": "Webhook",
+      "webhookId": "786255de-fd0c-4074-af39-362a93ab4ce7"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "chatInput",
+              "value": "={{ $json.body?.chatInput || $json.body?.message || $json.chatInput || $json.message || $json.query?.chatInput || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "id-2",
+              "name": "sessionId",
+              "value": "={{ $json.body?.sessionId || $json.sessionId || $json.query?.sessionId || 'default_session' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "2b0faba4-0947-4688-b9b0-5cd2c5a0efb0",
+      "name": "Prepare Chat Input",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        5936,
+        4144
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        7008,
+        4144
+      ],
+      "id": "7ced96aa-7f38-4895-9875-32a00f435460",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1o-4PVXyTPWvzSkt5HdZQxCZ2YetNNb7mUP5ueYqJKDY",
+          "mode": "list",
+          "cachedResultName": "lead Genration",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1o-4PVXyTPWvzSkt5HdZQxCZ2YetNNb7mUP5ueYqJKDY/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1o-4PVXyTPWvzSkt5HdZQxCZ2YetNNb7mUP5ueYqJKDY/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "email": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('email', ``, 'string') }}",
+            "phone": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('phone', ``, 'string') }}",
+            "name": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('name', ``, 'string') }}",
+            "interest": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('interest', ``, 'string') }}",
+            "message": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('message', ``, 'string') }}",
+            "timestramp": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('timestramp', ``, 'string') }}"
+          },
+          "matchingColumns": [
+            "email"
+          ],
+          "schema": [
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "interest",
+              "displayName": "interest",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "message",
+              "displayName": "message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "message",
+              "displayName": "message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "timestramp",
+              "displayName": "timestramp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        7232,
+        4352
+      ],
+      "id": "ce2ac48a-2dcd-4a04-9e06-a8c19306a0c4",
+      "name": "Append or update row in sheet in Google Sheets",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ovJryjAPuYOMCorY",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Check If Greeting": {
+      "main": [
+        [
+          {
+            "node": "Main Chatbot Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Main Chatbot Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Main Chatbot Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lead Data Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Main Chatbot Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Property Knowledge Base - Retrieve": {
+      "ai_tool": [
+        [
+          {
+            "node": "Main Chatbot Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Show Lead Form Tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "Main Chatbot Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Document Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Property Knowledge Base - Insert",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Text Splitter": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Document Loader",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Property Data": {
+      "main": [
+        [
+          {
+            "node": "Property Knowledge Base - Insert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Main Chatbot Agent": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Property Data Trigger": {
+      "main": [
+        [
+          {
+            "node": "Prepare Property Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Property Knowledge Base - Insert",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Main Chatbot Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini1": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Property Knowledge Base - Retrieve",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Workflow Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Workflow Configuration": {
+      "main": [
+        [
+          {
+            "node": "Prepare Chat Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Chat Input": {
+      "main": [
+        [
+          {
+            "node": "Check If Greeting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append or update row in sheet in Google Sheets": {
+      "ai_tool": [
+        [
+          {
+            "node": "Main Chatbot Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "140fee9a-72d8-4894-96ac-3e523370db36",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5cde5cc9d73622aa5fa19bc71a450c31df690fe8ef9b0a738adfefcd7303d860"
+  },
+  "id": "ZN3nvdg1wCjE2l4Y",
+  "tags": []
+}
